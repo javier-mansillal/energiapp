@@ -11,6 +11,7 @@ export default defineConfig({
     seed: "tsx prisma/seed.ts",
   },
   datasource: {
+    // Obtiene de las variables de entorno la URL de la base de datos.
     url: process.env["DATABASE_URL"],
   },
 });

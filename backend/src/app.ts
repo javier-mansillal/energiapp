@@ -1,6 +1,7 @@
 import "dotenv/config";
 import express from "express";
 import cors from "cors";
+import { prisma } from "./config/prisma";
 import hogaresRouter from "./routes/hogares";
 import onboardingRouter from "./routes/onboarding";
 import boletasRouter from "./routes/boletas";
@@ -25,8 +26,15 @@ app.use((req, res, next) => {
   next();
 });
 
-app.get("/health", (req, res) => {
-  res.json({ status: "OK", timestamp: new Date() });
+// Endpoint de health check: verifica si la base de datos está conectada y responde con un status.
+app.get("/health", async (req, res) => {
+  try {
+    await prisma.$queryRaw`SELECT 1`;
+    res.status(200).json({ status: "OK", db: "conectada", timestamp: new Date() });
+  } catch (error) {
+    console.error("[health] Error al conectar con la base de datos:", error);
+    res.status(500).json({ status: "ERROR", db: "desconectada o inaccesible", timestamp: new Date() });
+  }
 });
 
 app.get("/", (req, res) => {
