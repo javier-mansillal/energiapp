@@ -131,7 +131,14 @@ export default function Login() {
           </div>
 
           <p className="text-xs text-center text-muted-foreground">
-            Al ingresar aceptas nuestros términos y política de privacidad.
+            Al ingresar aceptas nuestros términos y{' '}
+            <Link
+              to="/privacy"
+              className="underline underline-offset-4 hover:text-amber-400 transition-colors"
+            >
+              política de privacidad
+            </Link>
+            .
           </p>
         </CardContent>
       </Card>

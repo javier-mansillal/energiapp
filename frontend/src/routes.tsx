@@ -2,6 +2,7 @@
 import { Routes, Route } from 'react-router'
 import Landing from './pages/Landing'
 import Login from './pages/Login'
+import Privacidad from './pages/Privacidad'
 import Onboarding from './pages/Onboarding'
 import Dashboard from './pages/Dashboard'
 import Boletas from './pages/Boletas'
@@ -18,6 +19,7 @@ export default function AppRoutes() {
     <Routes>
       <Route path="/" element={<Landing />} />
       <Route path="/login" element={<Login />} />
+      <Route path="/privacy" element={<Privacidad />} />
       <Route path="/auth/callback" element={<AuthCallback />} />
 
       {/* Onboarding: solo requiere sesión, no onboarding completado */}
