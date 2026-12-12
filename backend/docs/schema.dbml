@@ -63,6 +63,13 @@ Table hogares {
   recomendacionesHogar recomendaciones_hogar [not null]
 }
 
+Table keep_alive {
+  id Int [pk, default: 1]
+  lastPing DateTime [default: `now()`, not null]
+
+  Note: 'Tabla auxiliar con una única fila para registrar pings de keep-alive y evitar que Supabase pause la base de datos.'
+}
+
 Table predicciones {
   id String [pk]
   hogarId String [not null]

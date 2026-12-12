@@ -26,11 +26,16 @@ app.use((req, res, next) => {
   next();
 });
 
-// Endpoint de health check: verifica si la base de datos está conectada y responde con un status.
+// Endpoint de health check: verifica si la base de datos está conectada y actualiza el registro de keep-alive.
 app.get("/health", async (req, res) => {
   try {
-    await prisma.$queryRaw`SELECT 1`;
-    res.status(200).json({ status: "OK", db: "conectada", timestamp: new Date() });
+    const now = new Date();
+    await prisma.keepAlive.upsert({
+      where: { id: 1 },
+      update: { lastPing: now },
+      create: { id: 1, lastPing: now },
+    });
+    res.status(200).json({ status: "OK", db: "conectada", timestamp: now });
   } catch (error) {
     console.error("[health] Error al conectar con la base de datos:", error);
     res.status(500).json({ status: "ERROR", db: "desconectada o inaccesible", timestamp: new Date() });

@@ -1,0 +1,7 @@
+/// Tabla auxiliar con una única fila para registrar pings de keep-alive y evitar que Supabase pause la base de datos.
+model KeepAlive {
+    id       Int      @id @default(1)
+    lastPing DateTime @default(now())
+
+    @@map("keep_alive")
+}
