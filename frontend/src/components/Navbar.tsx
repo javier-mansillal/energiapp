@@ -5,6 +5,7 @@ import { cn } from '@/lib/utils'
 import { useTheme } from '@/hooks/useTheme'
 import { useAuth } from '@/hooks/useAuth'
 import { supabase } from '@/lib/supabase'
+import { clearSessionCache } from '@/lib/activeHogar'
 import InstallAppButton from './InstallAppButton'
 
 export default function Navbar({
@@ -23,6 +24,7 @@ export default function Navbar({
   const isApp = typeof onMenuToggle === 'function'
 
   async function handleLogout() {
+    clearSessionCache()
     await supabase.auth.signOut()
   }
 

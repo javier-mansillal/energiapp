@@ -17,10 +17,16 @@ model Usuario {
     // con otros usuarios de la app (por región). Si está en false, la regla
     // "region-alta" del módulo de recomendaciones no se dispara.
     permiteComparaciones Boolean   @default(true)
-    createdAt     DateTime      @default(now())
-    updatedAt     DateTime      @updatedAt
+    // Hogar actualmente seleccionado por el usuario (sincronizado entre dispositivos).
+    hogarActivoId   String?
+    hogarActivo     Hogar?        @relation("UsuarioHogarActivo", fields: [hogarActivoId], references: [id], onDelete: SetNull)
+    // Progreso parcial del onboarding ({ step, nombre, region, comuna, direccion, cantidadPersonas }).
+    // Se limpia a null al completar el onboarding.
+    onboardingDraft Json?
+    createdAt       DateTime      @default(now())
+    updatedAt       DateTime      @updatedAt
     // Relación de usuario con otros modelos.
-    hogares        Hogar[]
+    hogares         Hogar[]       @relation("UsuarioHogares")
 
     @@map("usuarios")
 }

@@ -95,8 +95,34 @@ router.delete("/:id", async (req: AuthedRequest, res) => {
         .json({ error: "No puedes eliminar tu único hogar" });
     }
 
-    await prisma.hogar.delete({ where: { id } });
-    res.json({ ok: true });
+    const nextActiveId = await prisma.$transaction(async (tx) => {
+      const usuario = await tx.usuario.findUnique({
+        where: { id: req.userId! },
+        select: { hogarActivoId: true },
+      });
+
+      await tx.hogar.delete({ where: { id } });
+
+      if (usuario?.hogarActivoId && usuario.hogarActivoId !== id) {
+        return usuario.hogarActivoId;
+      }
+
+      const fallback = await tx.hogar.findFirst({
+        where: { usuarioId: req.userId! },
+        select: { id: true },
+        orderBy: { createdAt: "asc" },
+      });
+      const nextId = fallback?.id ?? null;
+
+      await tx.usuario.update({
+        where: { id: req.userId! },
+        data: { hogarActivoId: nextId },
+      });
+
+      return nextId;
+    });
+
+    res.json({ ok: true, hogarActivoId: nextActiveId });
   } catch (err) {
     res.status(500).json({ error: "Error al eliminar el hogar" });
   }

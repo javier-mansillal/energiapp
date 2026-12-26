@@ -104,15 +104,25 @@ export default function Hogares() {
   const [deleteError, setDeleteError] = useState<string | null>(null)
   const [deleting, setDeleting] = useState(false)
 
-  async function refresh() {
+  function persistActiveHogar(id: string | null) {
+    setActiveId(id)
+    setActiveHogarId(id)
+    if (id) {
+      api.patch('/usuario', { hogarActivoId: id }).catch(() => {
+        // Si falla la sincronización en segundo plano, mantenemos el estado local.
+      })
+    }
+  }
+
+  async function refresh(preferredActiveId?: string | null) {
     try {
       const data = await api.get<Hogar[]>('/hogares')
       setHogares(data)
+      const current = preferredActiveId !== undefined ? preferredActiveId : activeId
       // Si el hogar activo ya no existe, seleccionar el primero.
-      if (!data.some((h) => h.id === activeId)) {
+      if (!data.some((h) => h.id === current)) {
         const next = data[0]?.id ?? null
-        setActiveId(next)
-        setActiveHogarId(next)
+        persistActiveHogar(next)
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Error al cargar hogares')
@@ -131,8 +141,7 @@ export default function Hogares() {
         // Si el hogar activo ya no existe, seleccionar el primero.
         if (!data.some((h) => h.id === activeId)) {
           const next = data[0]?.id ?? null
-          setActiveId(next)
-          setActiveHogarId(next)
+          persistActiveHogar(next)
         }
       })
       .catch((err) => {
@@ -150,8 +159,7 @@ export default function Hogares() {
   }, [])
 
   function selectHogar(id: string) {
-    setActiveId(id)
-    setActiveHogarId(id)
+    persistActiveHogar(id)
   }
 
   function startEdit(h: Hogar) {
@@ -206,9 +214,15 @@ export default function Hogares() {
     setDeleting(true)
     setDeleteError(null)
     try {
-      await api.del(`/hogares/${h.id}`)
+      const res = await api.del<{ ok: boolean; hogarActivoId?: string | null }>(`/hogares/${h.id}`)
       setConfirmDeleteId(null)
-      await refresh()
+      if (res.hogarActivoId !== undefined) {
+        setActiveId(res.hogarActivoId)
+        setActiveHogarId(res.hogarActivoId)
+        await refresh(res.hogarActivoId)
+      } else {
+        await refresh()
+      }
     } catch (err) {
       setDeleteError(err instanceof Error ? err.message : 'Error al eliminar')
     } finally {

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Navigate } from 'react-router'
 import { Zap, ArrowRight, ArrowLeft, Check } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -26,10 +26,6 @@ const REGIONES = [
   'Magallanes',
 ]
 
-// Borrador del onboarding guardado en localStorage para no perder el avance
-// si el usuario se desconecta o recarga la página.
-const DRAFT_KEY = 'energiapp-onboarding-draft'
-
 type Draft = {
   nombre: string
   region: string
@@ -37,6 +33,8 @@ type Draft = {
   direccion: string
   cantidadPersonas: string
 }
+
+type PersistedDraft = Draft & { step: number }
 
 const emptyDraft: Draft = {
   nombre: '',
@@ -46,39 +44,83 @@ const emptyDraft: Draft = {
   cantidadPersonas: '1',
 }
 
-function loadDraft(): Draft {
-  try {
-    const raw = localStorage.getItem(DRAFT_KEY)
-    if (!raw) return emptyDraft
-    return { ...emptyDraft, ...(JSON.parse(raw) as Partial<Draft>) }
-  } catch {
-    return emptyDraft
-  }
-}
-
 export default function Onboarding() {
   const [step, setStep] = useState(0)
-  const [draft, setDraft] = useState<Draft>(loadDraft)
+  const [draft, setDraft] = useState<Draft>(emptyDraft)
   const [loading, setLoading] = useState(true)
   const [completed, setCompleted] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const saveTimerRef = useRef<number | null>(null)
 
-  // Si ya tiene hogar, saltar el onboarding.
-  useEffect(() => {
+  function cancelPendingSave() {
+    if (saveTimerRef.current !== null) {
+      window.clearTimeout(saveTimerRef.current)
+      saveTimerRef.current = null
+    }
+  }
+
+  function persistDraft(nextDraft: Draft, nextStep: number) {
     api
-      .get<{ completed: boolean }>('/onboarding')
+      .patch('/onboarding/draft', { ...nextDraft, step: nextStep })
+      .catch(() => {
+        // Guardado en segundo plano: no bloqueamos la escritura si hay un microcorte.
+      })
+  }
+
+  // Si ya tiene hogar, saltar el onboarding; si no, hidratar paso y borrador desde BD.
+  useEffect(() => {
+    let mounted = true
+    api
+      .get<{
+        completed: boolean
+        hogarId?: string | null
+        draft?: Partial<PersistedDraft> | null
+      }>('/onboarding')
       .then((d) => {
-        if (d.completed) setCompleted(true)
+        if (!mounted) return
+        if (d.completed) {
+          setActiveHogarId(d.hogarId ?? null)
+          setCompleted(true)
+        } else if (d.draft) {
+          setDraft({
+            nombre: d.draft.nombre ?? '',
+            region: d.draft.region ?? '',
+            comuna: d.draft.comuna ?? '',
+            direccion: d.draft.direccion ?? '',
+            cantidadPersonas: d.draft.cantidadPersonas ?? '1',
+          })
+          const restoredStep = Number(d.draft.step)
+          if (Number.isFinite(restoredStep)) {
+            setStep(Math.min(4, Math.max(0, Math.trunc(restoredStep))))
+          }
+        }
         setLoading(false)
       })
-      .catch(() => setLoading(false))
+      .catch(() => {
+        if (mounted) setLoading(false)
+      })
+
+    return () => {
+      mounted = false
+      cancelPendingSave()
+    }
   }, [])
 
   function update(field: keyof Draft, value: string) {
     const next = { ...draft, [field]: value }
     setDraft(next)
-    localStorage.setItem(DRAFT_KEY, JSON.stringify(next))
+    cancelPendingSave()
+    saveTimerRef.current = window.setTimeout(() => {
+      saveTimerRef.current = null
+      persistDraft(next, step)
+    }, 400)
+  }
+
+  function goToStep(nextStep: number) {
+    cancelPendingSave()
+    setStep(nextStep)
+    persistDraft(draft, nextStep)
   }
 
   const steps: { title: string; description: string; render: () => React.ReactNode }[] = [
@@ -178,6 +220,7 @@ export default function Onboarding() {
           : Number(draft.cantidadPersonas) >= 1
 
   async function finish() {
+    cancelPendingSave()
     setSubmitting(true)
     setError(null)
     try {
@@ -191,7 +234,6 @@ export default function Onboarding() {
           cantidadPersonas: Number(draft.cantidadPersonas),
         }
       )
-      localStorage.removeItem(DRAFT_KEY)
       // Marcar el hogar recién creado como activo para que el dashboard cargue
       // sus datos apenas termine el onboarding.
       setActiveHogarId(hogar.id)
@@ -232,7 +274,7 @@ export default function Onboarding() {
           <div className="mt-6 flex items-center justify-between">
             <Button
               variant="ghost"
-              onClick={() => setStep(Math.max(0, step - 1))}
+              onClick={() => goToStep(Math.max(0, step - 1))}
               disabled={step === 0}
               className="cursor-pointer gap-1.5"
             >
@@ -242,7 +284,7 @@ export default function Onboarding() {
 
             {step < steps.length - 1 ? (
               <Button
-                onClick={() => setStep(step + 1)}
+                onClick={() => goToStep(step + 1)}
                 disabled={!canContinue}
                 className="cursor-pointer gap-1.5"
               >

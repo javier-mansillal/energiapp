@@ -1,7 +1,7 @@
 import { Router } from "express";
-import { decodeJwt } from "jose";
 import { prisma } from "../config/prisma";
 import { requireAuth, AuthedRequest } from "../middleware/auth";
+import { ensureUsuario } from "../lib/usuario";
 
 const router = Router();
 
@@ -13,25 +13,9 @@ router.use(requireAuth);
 // con los datos del JWT ya verificado por el middleware.
 router.get("/", async (req: AuthedRequest, res) => {
   try {
-    let usuario = await prisma.usuario.findUnique({
-      where: { id: req.userId! },
-    });
-
+    const usuario = await ensureUsuario(req);
     if (!usuario) {
-      const payload = decodeJwt(req.token!);
-      const email = payload.email as string | undefined;
-      const provider = (payload.app_metadata as { provider?: string } | undefined)?.provider;
-      if (!email) {
-        return res.status(404).json({ error: "Usuario no encontrado" });
-      }
-      usuario = await prisma.usuario.create({
-        data: {
-          id: req.userId!,
-          email,
-          oauthProvider: provider === "azure" ? "azure" : "google",
-          oauthId: req.userId!,
-        },
-      });
+      return res.status(404).json({ error: "Usuario no encontrado" });
     }
 
     res.json(usuario);
@@ -63,6 +47,27 @@ router.patch("/", async (req: AuthedRequest, res) => {
   // Consentimiento para comparaciones anónimas con otros usuarios de la app.
   if (body.permiteComparaciones !== undefined) {
     data.permiteComparaciones = Boolean(body.permiteComparaciones);
+  }
+
+  // Hogar actualmente seleccionado por el usuario (validando pertenencia).
+  if (body.hogarActivoId !== undefined) {
+    const hogarActivoId =
+      typeof body.hogarActivoId === "string" ? body.hogarActivoId.trim() : "";
+    if (!hogarActivoId) {
+      return res.status(400).json({ error: "hogarActivoId inválido" });
+    }
+    try {
+      const hogar = await prisma.hogar.findFirst({
+        where: { id: hogarActivoId, usuarioId: req.userId! },
+        select: { id: true },
+      });
+      if (!hogar) {
+        return res.status(404).json({ error: "Hogar no encontrado" });
+      }
+      data.hogarActivoId = hogar.id;
+    } catch (err) {
+      return res.status(500).json({ error: "Error al validar el hogar activo" });
+    }
   }
 
   try {

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { supabase } from '@/lib/supabase'
+import { syncSessionCacheUser } from '@/lib/activeHogar'
 import type { User } from '@supabase/supabase-js'
 
 // Hook que expone el usuario autenticado actual y se mantiene sincronizado
@@ -15,7 +16,9 @@ export function useAuth() {
       .getSession()
       .then(({ data }) => {
         if (!mounted) return
-        setUser(data.session?.user ?? null)
+        const nextUser = data.session?.user ?? null
+        syncSessionCacheUser(nextUser?.id ?? null)
+        setUser(nextUser)
         setLoading(false)
       })
       .catch(() => {
@@ -25,7 +28,9 @@ export function useAuth() {
 
     const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
       if (!mounted) return
-      setUser(session?.user ?? null)
+      const nextUser = session?.user ?? null
+      syncSessionCacheUser(nextUser?.id ?? null)
+      setUser(nextUser)
       setLoading(false)
     })
 

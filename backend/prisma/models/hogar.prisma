@@ -10,7 +10,8 @@ model Hogar {
     updatedAt        DateTime @updatedAt
 
     // Relaciones de hogar con otros modelos.
-    usuario                Usuario                 @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+    usuario                Usuario                 @relation("UsuarioHogares", fields: [usuarioId], references: [id], onDelete: Cascade)
+    usuariosConHogarActivo Usuario[]               @relation("UsuarioHogarActivo")
     boletas                Boleta[]
     electrodomesticosHogar ElectrodomesticoHogar[]
     predicciones           Prediccion[]
